@@ -1,58 +1,55 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f7f7f7">
-<title>Dino Runner Game</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f7f7">
+<title>Chrome Dino Runner</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f7f7f7;color:#30343b;font-family:Arial,Helvetica,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
-.wrap{width:min(900px,100%)}header{text-align:center;margin-bottom:22px}h1{font-size:clamp(28px,5vw,42px);margin:0 0 8px;color:#333}header p{margin:0;color:#777}
-.game{background:#fff;border:1px solid #e2e2e2;border-radius:16px;padding:18px;box-shadow:0 12px 40px #0000000c}
-canvas{display:block;width:100%;height:auto;background:#fff;border-bottom:2px solid #555;border-radius:8px;touch-action:manipulation}
-.hud{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 4px 12px;font-weight:700;color:#555}.score{font-variant-numeric:tabular-nums;letter-spacing:1px}
-.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px}button{border:0;border-radius:10px;padding:12px 20px;background:#333;color:white;font-weight:700;font-size:15px;cursor:pointer}button:hover{background:#555}button:focus-visible{outline:3px solid #8aa8ff;outline-offset:3px}.help{text-align:center;color:#777;font-size:13px;line-height:1.7;margin:14px 0 0}.mobile{display:none}
-@media(max-width:600px){.game{padding:10px}.mobile{display:inline}.desktop{display:none}.hud{font-size:14px}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;background:#f7f7f7;color:#535353;font-family:Arial,Helvetica,sans-serif}.shell{width:min(940px,100%)}h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px;color:#444}p.sub{text-align:center;color:#777;margin:0 0 22px}.gamebox{background:#fff;border:1px solid #ddd;border-radius:12px;padding:16px;box-shadow:0 12px 35px #0000000b}.top{display:flex;justify-content:space-between;align-items:center;font:700 14px monospace;letter-spacing:1px;margin:0 4px 8px}.score{display:flex;gap:20px}canvas{width:100%;height:auto;display:block;touch-action:manipulation}.buttons{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:12px}button{border:1px solid #bbb;background:#fff;color:#444;padding:10px 18px;border-radius:7px;font-weight:700;cursor:pointer}button:hover{background:#eee}button:focus-visible{outline:3px solid #9ab8ff}.help{text-align:center;color:#888;font-size:13px;line-height:1.7;margin:12px 0 0}.mobile{display:none}@media(max-width:600px){.gamebox{padding:8px}.mobile{display:inline}.desktop{display:none}.top{font-size:12px}}
 </style>
 </head>
-<body>
-<main class="wrap">
-<header><h1>🦖 Dino Runner</h1><p>Run, jump and dodge the obstacles!</p></header>
-<section class="game">
-<div class="hud"><span>BEST: <span id="best">00000</span></span><span class="score">SCORE: <span id="score">00000</span></span></div>
-<canvas id="game" width="860" height="250" aria-label="Dinosaur running game. Press Space or tap to jump."></canvas>
-<div class="controls"><button id="start">Start game</button><button id="pause">Pause</button><button id="restart">Restart</button></div>
-<p class="help"><span class="desktop">Press SPACE or ↑ to jump · ↓ to duck · P to pause</span><span class="mobile">Tap the game to jump</span><br>Avoid the cacti and see how far you can run!</p>
-</section>
-</main>
+<body><main class="shell"><h1>Chrome Dino Runner</h1><p class="sub">A classic endless runner — jump over cacti and dodge the birds!</p>
+<section class="gamebox"><div class="top"><span>HI <b id="best">00000</b></span><span class="score"><span id="score">00000</span><span id="mode">DAY</span></span></div>
+<canvas id="c" width="900" height="260" aria-label="Dinosaur runner game"></canvas>
+<div class="buttons"><button id="play">▶ Start / Restart</button><button id="pause">Ⅱ Pause</button><button id="sound">♪ Sound: On</button></div>
+<p class="help"><span class="desktop">SPACE / ↑ = jump · ↓ = duck · P = pause · Enter = restart</span><span class="mobile">Tap the game to jump · Tap again in the air to jump when landed</span><br>Survive as long as you can. The game gets faster as your score rises.</p></section></main>
 <script>
 (()=>{
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best');
-const startBtn=document.getElementById('start'),pauseBtn=document.getElementById('pause');
-let dino,obstacles,clouds,score,best=Number(localStorage.getItem('dinoRunnerBest')||0),speed,frame,state,lastTime=0,groundOffset;
-bestEl.textContent=String(best).padStart(5,'0');
-function reset(){dino={x:70,y:185,w:38,h:42,vy:0,duck:false};obstacles=[];clouds=[{x:240,y:48},{x:560,y:78},{x:790,y:35}];score=0;speed=5;frame=0;groundOffset=0;scoreEl.textContent='00000';}
-function jump(){if(state==='ready'||state==='over'){reset();state='running';}if(state==='running'&&dino.y>=185){dino.vy=-12.5;}}
-function drawDino(){const x=dino.x,y=dino.y;ctx.fillStyle='#424b50';ctx.fillRect(x+7,y+12,25,25);ctx.fillRect(x+23,y+1,19,18);ctx.fillRect(x+35,y+7,10,5);ctx.fillStyle='#fff';ctx.fillRect(x+34,y+5,3,3);ctx.fillStyle='#424b50';ctx.fillRect(x+10,y+34,7,10);ctx.fillRect(x+27,y+34,7,10);ctx.fillRect(x,y+19,10,6);if(dino.duck&&dino.y>=185){ctx.clearRect(x,y+1,48,45);ctx.fillRect(x,y+18,42,23);ctx.fillRect(x+28,y+7,20,17);ctx.fillRect(x+6,y+36,8,7);ctx.fillRect(x+30,y+36,8,7);ctx.fillStyle='#fff';ctx.fillRect(x+40,y+12,3,3);}}
-function cactus(x){ctx.fillStyle='#4c7656';ctx.fillRect(x+8,170,13,43);ctx.fillRect(x,181,10,8);ctx.fillRect(x,174,6,14);ctx.fillRect(x+19,185,10,8);ctx.fillRect(x+23,176,6,17);}
-function draw(){ctx.clearRect(0,0,860,250);ctx.fillStyle='#888';clouds.forEach(c=>{ctx.fillRect(c.x,c.y,34,3);ctx.fillRect(c.x+8,c.y-5,15,5);});ctx.fillStyle='#777';ctx.fillRect(0,226,860,2);for(let x=groundOffset%28-28;x<860;x+=28)ctx.fillRect(x,232,13,2);obstacles.forEach(o=>cactus(o.x));drawDino();if(state==='ready'||state==='over'||state==='paused'){ctx.fillStyle='#30343b';ctx.textAlign='center';ctx.font='bold 25px Arial';ctx.fillText(state==='ready'?'Press SPACE or tap to start':state==='over'?'GAME OVER':'PAUSED',430,105);ctx.font='15px Arial';ctx.fillText(state==='over'?'Press Restart or tap to play again':state==='paused'?'Press P or Resume to continue':'Jump over the cacti!',430,132);}}
-function update(dt){if(state!=='running')return;frame+=dt;score+=dt*0.12;speed=Math.min(12,5+score/350);scoreEl.textContent=String(Math.floor(score)).padStart(5,'0');groundOffset+=speed*dt/16;
-dino.vy+=0.62*dt/16;dino.y+=dino.vy*dt/16;if(dino.y>185){dino.y=185;dino.vy=0;}
-if(frame>Math.max(48,92-score/35)){obstacles.push({x:880,w:30});frame=0;}obstacles.forEach(o=>o.x-=speed*dt/16);obstacles=obstacles.filter(o=>o.x>-50);
-clouds.forEach(c=>{c.x-=speed*.18*dt/16;if(c.x<-50)c.x=880;});
-for(const o of obstacles){if(dino.x+36>o.x+2&&dino.x+8<o.x+27&&dino.y+39>170){state='over';best=Math.max(best,Math.floor(score));localStorage.setItem('dinoRunnerBest',best);bestEl.textContent=String(best).padStart(5,'0');}}
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=900,H=260,ground=211;
+const scoreNode=document.getElementById('score'),bestNode=document.getElementById('best'),modeNode=document.getElementById('mode');
+let state='ready',score=0,best=+(localStorage.getItem('chromeDinoBest')||0),speed=6,frames=0,last=0,groundShift=0,night=false,sound=true,audio=null;
+const d={x:75,y:ground-48,w:44,h:48,vy:0,duck:false,step:0};
+let obstacles=[],clouds=[{x:130,y:48},{x:480,y:75},{x:760,y:38}],stars=[];
+bestNode.textContent=String(best).padStart(5,'0');
+function beep(freq=500,dur=.06){if(!sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),v=audio.createGain();o.frequency.value=freq;v.gain.value=.035;o.connect(v);v.connect(audio.destination);o.start();v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.stop(audio.currentTime+dur)}catch(e){}}
+function reset(){score=0;speed=6;frames=0;groundShift=0;obstacles=[];d.y=ground-48;d.vy=0;d.duck=false;night=false;scoreNode.textContent='00000';modeNode.textContent='DAY';}
+function start(){reset();state='run';beep(620)}
+function jump(){if(state==='ready'||state==='over'){start();return}if(state!=='run')return;if(d.y>=ground-d.h-1){d.vy=-13.3;d.duck=false;beep(720,.08)}}
+function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),w,h)}
+function drawDino(){let x=d.x,y=d.y,col=night?'#f7f7f7':'#535353';g.fillStyle=col;
+if(d.duck&&y>=ground-30){g.fillRect(x,y+13,48,26);g.fillRect(x+30,y+2,19,22);g.fillRect(x+44,y+8,7,4);rect(x+40,y+7,3,3,night?'#222':'#fff');if(Math.floor(d.step/7)%2){g.fillRect(x+7,y+35,7,7);g.fillRect(x+31,y+35,7,7)}else{g.fillRect(x+13,y+35,7,7);g.fillRect(x+37,y+35,7,7)}}else{
+g.fillRect(x+9,y+17,27,27);g.fillRect(x+26,y+2,20,23);g.fillRect(x+40,y+10,10,5);rect(x+39,y+7,3,3,night?'#222':'#fff');g.fillRect(x+1,y+26,11,6);
+if(Math.floor(d.step/6)%2){g.fillRect(x+13,y+42,8,7);g.fillRect(x+30,y+42,8,7)}else{g.fillRect(x+19,y+42,8,7);g.fillRect(x+34,y+42,7,7)}}
 }
-function loop(t){const dt=Math.min(32,t-lastTime||16);lastTime=t;update(dt);draw();requestAnimationFrame(loop);}
-function togglePause(){if(state==='running')state='paused';else if(state==='paused')state='running';}
-startBtn.onclick=()=>{if(state!=='running'){reset();state='running';}};
-pauseBtn.onclick=togglePause;
-document.getElementById('restart').onclick=()=>{reset();state='running';};
-window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(e.code==='Space'||e.code==='ArrowUp'){if(!e.repeat)jump();}else if(e.code==='ArrowDown'&&state==='running')dino.duck=true;else if(e.code==='KeyP')togglePause();});
-window.addEventListener('keyup',e=>{if(e.code==='ArrowDown'&&dino)dino.duck=false;});
-canvas.addEventListener('pointerdown',e=>{e.preventDefault();jump();});
+function cactus(o){let x=o.x,y=ground-o.h,col=night?'#f7f7f7':'#535353';rect(x+8,y,12,o.h,col);rect(x,y+o.h*.38,10,7,col);rect(x,y+o.h*.22,6,o.h*.2,col);rect(x+18,y+o.h*.58,12,7,col);rect(x+24,y+o.h*.43,6,o.h*.2,col)}
+function bird(o){let flap=Math.sin(o.t/5)>0?0:7,col=night?'#f7f7f7':'#535353';rect(o.x,o.y+8,35,9,col);rect(o.x+24,o.y+4,9,9,col);rect(o.x+31,o.y+7,8,3,col);rect(o.x+8,o.y-flap,13,8,col);rect(o.x+17,o.y+17+flap,13,6,col)}
+function draw(){g.fillStyle=night?'#202124':'#fff';g.fillRect(0,0,W,H);
+if(night){g.fillStyle='#eee';for(let i=0;i<22;i++){let x=(i*137+37)%W,y=18+(i*43)%105;g.fillRect(x,y,2,2)}g.beginPath();g.arc(790,45,17,0,7);g.fillStyle='#eee';g.fill();g.fillStyle='#202124';g.beginPath();g.arc(798,38,16,0,7);g.fill()}else{g.fillStyle='#bbb';clouds.forEach(c=>{g.fillRect(c.x,c.y,40,3);g.fillRect(c.x+8,c.y-5,22,6);g.fillRect(c.x+17,c.y+3,24,2)})}
+rect(0,ground,W,2,night?'#eee':'#777');for(let x=-(groundShift%38);x<W;x+=38)rect(x,ground+9,17,2,night?'#eee':'#999');
+obstacles.forEach(o=>o.type==='bird'?bird(o):cactus(o));drawDino();
+if(state!=='run'){g.textAlign='center';g.fillStyle=night?'#fff':'#555';g.font='bold 25px Arial';g.fillText(state==='ready'?'Press SPACE or tap to play':state==='over'?'GAME OVER':'PAUSED',W/2,105);g.font='14px Arial';g.fillText(state==='over'?'Press Enter or Start / Restart':state==='paused'?'Press P to resume':'Jump over the cacti and birds',W/2,130)}
+}
+function hit(o){let a={x:d.x+8,y:d.y+5,w:d.duck?40:30,h:d.duck?25:39},b=o.type==='bird'?{x:o.x+3,y:o.y+2,w:34,h:22}:{x:o.x+2,y:ground-o.h+2,w:26,h:o.h-2};return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function update(dt){if(state!=='run')return;let f=dt/16.67;score+=f*0.18;speed=Math.min(15,6+score/180);frames+=f;groundShift+=speed*f;d.step+=f;
+d.vy+=.68*f;d.y+=d.vy*f;if(d.y>ground-d.h){d.y=ground-d.h;d.vy=0}
+if(frames>Math.max(42,88-score/22)){let birdChance=score>350&&Math.random()<.28;obstacles.push(birdChance?{type:'bird',x:W+20,y:ground-78-Math.random()*25,t:0}:{type:'cactus',x:W+20,h:35+Math.floor(Math.random()*22)});frames=0}
+obstacles.forEach(o=>{o.x-=speed*f;if(o.type==='bird')o.t+=f});obstacles=obstacles.filter(o=>o.x>-65);clouds.forEach(c=>{c.x-=speed*.25*f;if(c.x<-50)c.x=W+30});
+if(obstacles.some(hit)){state='over';best=Math.max(best,Math.floor(score));localStorage.setItem('chromeDinoBest',best);bestNode.textContent=String(best).padStart(5,'0');beep(130,.22)}
+night=Math.floor(score/500)%2===1;modeNode.textContent=night?'NIGHT':'DAY';scoreNode.textContent=String(Math.floor(score)).padStart(5,'0');
+}
+function loop(t){let dt=Math.min(34,t-last||16);last=t;update(dt);draw();requestAnimationFrame(loop)}
+document.getElementById('play').onclick=start;document.getElementById('pause').onclick=()=>{if(state==='run')state='paused';else if(state==='paused')state='run'};document.getElementById('sound').onclick=e=>{sound=!sound;e.currentTarget.textContent='♪ Sound: '+(sound?'On':'Off');if(sound)beep()};
+addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(e.code==='Space'||e.code==='ArrowUp'){if(!e.repeat)jump()}else if(e.code==='ArrowDown'&&state==='run')d.duck=true;else if(e.code==='KeyP'){if(state==='run')state='paused';else if(state==='paused')state='run'}else if(e.code==='Enter'&&state==='over')start()});
+addEventListener('keyup',e=>{if(e.code==='ArrowDown')d.duck=false});cv.addEventListener('pointerdown',e=>{e.preventDefault();jump()});
 reset();state='ready';requestAnimationFrame(loop);
 })();
-</script>
-</body>
-</html>
+</script></body></html>
