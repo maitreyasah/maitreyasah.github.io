@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Blaster — 2D Arcade Game</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d1b;color:#edf5ff;font-family:system-ui,Segoe UI,sans-serif;min-height:100vh;display:grid;place-items:center;padding:18px}
+main{width:min(960px,100%)}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}h1{font-size:clamp(22px,4vw,34px);margin:0;color:#7cf7d4;letter-spacing:1px}.stats{display:flex;gap:10px;flex-wrap:wrap}.pill{background:#141f35;border:1px solid #263b5c;padding:8px 13px;border-radius:12px;font-weight:700}.stage{position:relative;border:2px solid #25476a;border-radius:18px;overflow:hidden;background:#080f22;box-shadow:0 16px 50px #0008}canvas{display:block;width:100%;height:auto;touch-action:none}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#050a16c9;text-align:center;padding:20px}.panel{max-width:440px}.panel h2{font-size:clamp(26px,5vw,42px);margin:0 0 8px;color:#7cf7d4}.panel p{color:#c5d4ea;line-height:1.55}.btn{border:0;border-radius:12px;background:#67f0c8;color:#071522;font-weight:900;font-size:16px;padding:12px 22px;cursor:pointer}.btn:hover{filter:brightness(1.08)}.help{color:#a9bdd8;text-align:center;font-size:14px;margin:12px 0}.touch{display:flex;justify-content:center;gap:14px;margin-top:12px}.touch button{width:72px;height:54px;border:1px solid #315477;border-radius:13px;background:#14233b;color:white;font-size:22px;touch-action:none}.touch button:active{background:#24516a}@media(min-width:760px){.touch{display:none}}
+</style>
+</head>
+<body><main>
+<header><h1>✦ PIXEL BLASTER</h1><div class="stats"><div class="pill">SCORE: <span id="score">0</span></div><div class="pill">LIVES: <span id="lives">3</span></div><div class="pill">WAVE: <span id="wave">1</span></div></div></header>
+<div class="stage"><canvas id="game" width="900" height="520" aria-label="2D arcade game"></canvas><div class="overlay" id="overlay"><div class="panel"><h2>PIXEL BLASTER</h2><p>Defend the neon zone from silly space-bots! Move, aim your energy blaster, and tag the bots before they reach the bottom.</p><p><b>Keyboard:</b> A / D or ← / → to move · Space to fire</p><button class="btn" id="start">START GAME</button></div></div></div>
+<p class="help">Arcade fantasy game · Energy bolts only · No real weapons or real-world targets</p>
+<div class="touch"><button id="left" aria-label="Move left">◀</button><button id="fire" aria-label="Fire">✦</button><button id="right" aria-label="Move right">▶</button></div>
+</main>
+<script>
+(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d'),overlay=document.getElementById('overlay');const scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives'),waveEl=document.getElementById('wave');let player,bolts,bots,particles,score,lives,wave,frame,running,keys={},lastShot=0;
+const W=c.width,H=c.height;
+function reset(){player={x:W/2,y:H-58,w:42,h:34,speed:6};bolts=[];bots=[];particles=[];score=0;lives=3;wave=1;frame=0;lastShot=0;updateHud();spawnWave()}
+function updateHud(){scoreEl.textContent=score;livesEl.textContent=lives;waveEl.textContent=wave}
+function spawnWave(){for(let i=0;i<5+wave*2;i++)bots.push({x:55+Math.random()*(W-110),y:-30-Math.random()*260,r:15+Math.random()*7,s:0.7+wave*.12+Math.random()*.45,phase:Math.random()*6.28,hp:1})}
+function burst(x,y){for(let i=0;i<12;i++)particles.push({x,y,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5,life:24})}
+function fire(){if(!running||frame-lastShot<12)return;lastShot=frame;bolts.push({x:player.x,y:player.y-20,vy:-9})}
+function drawBg(){ctx.fillStyle='#080f22';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#142744';ctx.lineWidth=1;for(let x=0;x<W;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}for(let i=0;i<45;i++){let x=(i*173)%W,y=(i*97+frame*.25)%H;ctx.fillStyle='#8bb9df';ctx.globalAlpha=.25;ctx.fillRect(x,y,2,2)}ctx.globalAlpha=1}
+function drawPlayer(){ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle='#5ef0cb';ctx.beginPath();ctx.moveTo(0,-23);ctx.lineTo(23,15);ctx.lineTo(0,8);ctx.lineTo(-23,15);ctx.closePath();ctx.fill();ctx.fillStyle='#eaffff';ctx.fillRect(-5,-15,10,15);ctx.fillStyle='#2b9fbb';ctx.fillRect(-13,12,26,5);ctx.restore()}
+function drawBot(b){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.sin(frame*.035+b.phase)*.12);ctx.fillStyle='#ff6f91';ctx.beginPath();ctx.roundRect(-b.r,-b.r*.75,b.r*2,b.r*1.5,7);ctx.fill();ctx.fillStyle='#fff4ba';ctx.fillRect(-b.r*.55,-4,5,5);ctx.fillRect(b.r*.2,-4,5,5);ctx.strokeStyle='#ff9eb2';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-b.r*.5,b.r*.7);ctx.lineTo(-b.r,b.r+7);ctx.moveTo(b.r*.5,b.r*.7);ctx.lineTo(b.r,b.r+7);ctx.stroke();ctx.restore()}
+function endGame(){running=false;overlay.style.display='grid';overlay.innerHTML='<div class="panel"><h2>GAME OVER</h2><p>Your score: <b>'+score+'</b></p><button class="btn" id="again">PLAY AGAIN</button></div>';document.getElementById('again').onclick=start}
+function start(){reset();overlay.style.display='none';running=true;loop()}
+function loop(){if(!running)return;frame++;drawBg();if(keys.ArrowLeft||keys.a||keys.A)player.x-=player.speed;if(keys.ArrowRight||keys.d||keys.D)player.x+=player.speed;if(keys.Space||keys[' '])fire();player.x=Math.max(25,Math.min(W-25,player.x));
+if(frame%Math.max(34,75-wave*3)===0&&bots.length<10+wave*3)bots.push({x:35+Math.random()*(W-70),y:-25,r:15+Math.random()*8,s:.8+wave*.13,phase:Math.random()*6.28});
+bolts.forEach(b=>{b.y+=b.vy;ctx.fillStyle='#75f6ff';ctx.shadowColor='#75f6ff';ctx.shadowBlur=14;ctx.fillRect(b.x-3,b.y-10,6,15);ctx.shadowBlur=0});
+for(let i=bolts.length-1;i>=0;i--){if(bolts[i].y<0)bolts.splice(i,1)}
+for(let i=bots.length-1;i>=0;i--){let b=bots[i];b.y+=b.s;b.x+=Math.sin(frame*.025+b.phase)*.7;drawBot(b);let hit=bolts.findIndex(p=>Math.hypot(p.x-b.x,p.y-b.y)<b.r+7);if(hit>=0){bolts.splice(hit,1);burst(b.x,b.y);bots.splice(i,1);score+=10;updateHud();continue}if(b.y>H-25){bots.splice(i,1);lives--;updateHud();if(lives<=0){endGame();return}}}
+for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.life--;ctx.globalAlpha=p.life/24;ctx.fillStyle='#ffe28a';ctx.fillRect(p.x,p.y,4,4);ctx.globalAlpha=1;if(p.life<=0)particles.splice(i,1)}
+drawPlayer();if(bots.length===0){wave++;updateHud();spawnWave()}requestAnimationFrame(loop)}
+document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','Space'].includes(e.key))e.preventDefault();keys[e.key]=true;if(e.key===' '||e.key==='Space')fire()});document.addEventListener('keyup',e=>keys[e.key]=false);
+function bindHold(id,key){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false))}
+bindHold('left','ArrowLeft');bindHold('right','ArrowRight');bindHold('fire','Space');document.getElementById('start').onclick=start;
+drawBg();ctx.fillStyle='#d7eaff';ctx.font='20px system-ui';ctx.textAlign='center';ctx.fillText('READY PLAYER ONE?',W/2,H/2+145);
+})();
+</script></body></html>
