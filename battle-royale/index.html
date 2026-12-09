@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini Royale — 2D Battle Arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#eef5ff;font-family:system-ui,Arial;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:14px}
+main{width:min(100%,1000px)}h1{margin:0 0 8px;font-size:clamp(22px,4vw,34px)}.sub{color:#a9bbd2;margin:0 0 12px}.hud{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:9px}.pill{background:#1d2b40;border:1px solid #344963;border-radius:10px;padding:7px 12px;font-weight:700}canvas{display:block;width:100%;aspect-ratio:16/9;background:#233b32;border:2px solid #526b7f;border-radius:12px;cursor:crosshair;touch-action:none}.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;color:#c7d5e5;font-size:14px}button{background:#56d6a0;color:#092419;border:0;border-radius:9px;padding:9px 15px;font-weight:800;cursor:pointer}button:hover{filter:brightness(1.08)}.help{line-height:1.6;color:#b9c9db;font-size:13px;margin-top:8px}.overlay{position:relative}.hint{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center}.panel{background:#0c1725eF;border:1px solid #56718b;padding:22px 28px;border-radius:16px;max-width:85%}.panel h2{margin:0 0 7px;font-size:28px}.panel p{margin:0;color:#c8d7e7}
+</style>
+</head>
+<body><main>
+<h1>🏝️ MINI ROYALE</h1><p class="sub">A fast 2D cartoon battle arena — survive, collect upgrades and be the last player standing!</p>
+<div class="hud"><div class="pill">❤️ HP: <span id="hp">100</span></div><div class="pill">⚡ Energy: <span id="ammo">∞</span></div><div class="pill">👾 Rivals: <span id="rivals">10</span></div><div class="pill">🏆 KOs: <span id="kos">0</span></div><div class="pill">⭕ Zone: <span id="zone">100%</span></div></div>
+<div class="overlay"><canvas id="game" width="960" height="540"></canvas><div class="hint" id="overlay"><div class="panel"><h2>READY, ROYALE?</h2><p>Move with WASD · Aim with mouse · Click to fire</p><p style="margin-top:12px"><button id="start">DROP IN</button></p></div></div></div>
+<div class="bar"><button id="restart">↻ Restart</button><span>WASD: move · Mouse: aim · Left click: fire · Stay inside the shrinking safe zone!</span></div>
+<div class="help">Cartoon arcade action only. Collect glowing supply orbs for health and faster shots. The arena gets smaller over time!</div>
+</main>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),W=c.width,H=c.height;
+const $=id=>document.getElementById(id);
+let keys={},mouse={x:W/2,y:H/2,down:false},player,bots,shots,loot,particles,zone,tick,kos,active,ended,last=0;
+const rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function reset(){player={x:W/2,y:H/2,r:13,hp:100,speed:2.7,cool:0,angle:0};bots=Array.from({length:10},(_,i)=>({x:rand(45,W-45),y:rand(45,H-45),r:12,hp:55,speed:rand(1,1.55),cool:rand(15,90),angle:0,color:['#ff8b72','#c49bff','#ffcf67','#7dd9ff'][i%4],wander:rand(0,6.28)}));shots=[];loot=Array.from({length:9},()=>({x:rand(35,W-35),y:rand(35,H-35),r:9}));particles=[];zone={x:W/2,y:H/2,r:Math.max(W,H)*.68};tick=0;kos=0;active=false;ended=false;ui();draw()}
+function start(){if(ended)reset();active=true;$('overlay').style.display='none';last=performance.now();requestAnimationFrame(loop)}
+function ui(){$('hp').textContent=Math.max(0,Math.ceil(player?.hp||0));$('rivals').textContent=bots?.length||0;$('kos').textContent=kos;$('zone').textContent=Math.round(zone.r/(Math.max(W,H)*.68)*100)+'%'}
+function pos(e){const r=c.getBoundingClientRect();mouse.x=(e.clientX-r.left)*W/r.width;mouse.y=(e.clientY-r.top)*H/r.height}
+c.addEventListener('pointermove',pos);c.addEventListener('pointerdown',e=>{pos(e);mouse.down=true;c.setPointerCapture(e.pointerId)});c.addEventListener('pointerup',()=>mouse.down=false);c.addEventListener('pointerleave',()=>mouse.down=false);
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['w','a','s','d',' '].includes(e.key.toLowerCase()))e.preventDefault()});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+$('start').onclick=start;$('restart').onclick=()=>{reset();start()};
+function fire(from,angle,who){shots.push({x:from.x+Math.cos(angle)*16,y:from.y+Math.sin(angle)*16,vx:Math.cos(angle)*7.5,vy:Math.sin(angle)*7.5,life:70,owner:who})}
+function burst(x,y,color){for(let i=0;i<7;i++)particles.push({x,y,vx:rand(-2,2),vy:rand(-2,2),life:25,color})}
+function update(){
+tick++;let dx=(keys.d?1:0)-(keys.a?1:0),dy=(keys.s?1:0)-(keys.w?1:0),n=Math.hypot(dx,dy)||1;player.x=clamp(player.x+dx/n*player.speed,12,W-12);player.y=clamp(player.y+dy/n*player.speed,12,H-12);player.angle=Math.atan2(mouse.y-player.y,mouse.x-player.x);
+if(player.cool>0)player.cool--;if(mouse.down&&player.cool<=0){fire(player,player.angle,'p');player.cool=13}
+zone.r=Math.max(95,zone.r-0.012);
+if(Math.hypot(player.x-zone.x,player.y-zone.y)>zone.r)player.hp-=0.10;
+for(const b of bots){let a=Math.atan2(player.y-b.y,player.x-b.x),d=dist(b,player);b.wander+=rand(-.06,.06);let ang=d<230?a:b.wander;b.angle=ang;b.x=clamp(b.x+Math.cos(ang)*b.speed,12,W-12);b.y=clamp(b.y+Math.sin(ang)*b.speed,12,H-12);if(b.cool-->0){}else if(d<330){fire(b,a,'b');b.cool=rand(55,100)}if(Math.hypot(b.x-zone.x,b.y-zone.y)>zone.r)b.hp-=.09}
+for(const s of shots){s.x+=s.vx;s.y+=s.vy;s.life--;if(s.owner==='p'){for(const b of bots)if(b.hp>0&&Math.hypot(s.x-b.x,s.y-b.y)<b.r+4){b.hp-=27;s.life=0;burst(b.x,b.y,b.color);if(b.hp<=0){kos++;if(Math.random()<.7)loot.push({x:b.x,y:b.y,r:9})}}}else if(Math.hypot(s.x-player.x,s.y-player.y)<player.r+4){player.hp-=9;s.life=0;burst(player.x,player.y,'#ff7c72')}}}
+shots=shots.filter(s=>s.life>0&&s.x>0&&s.x<W&&s.y>0&&s.y<H);bots=bots.filter(b=>b.hp>0);
+for(const l of loot){if(Math.hypot(l.x-player.x,l.y-player.y)<player.r+l.r){player.hp=Math.min(100,player.hp+22);l.gone=true;burst(l.x,l.y,'#6dffb0')}}loot=loot.filter(l=>!l.gone);
+for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.life--}particles=particles.filter(p=>p.life>0);
+if(player.hp<=0)finish(false);else if(!bots.length)finish(true);ui()
+}
+function finish(win){active=false;ended=true;$('overlay').style.display='grid';$('overlay').innerHTML='<div class="panel"><h2>'+(win?'🏆 CHAMPION!':'GAME OVER')+'</h2><p>'+(win?'You are the last player standing!':'Good try — jump back into the arena!')+'</p><p style="margin-top:12px"><button id="again">PLAY AGAIN</button></p></div>';$('again').onclick=()=>{reset();start()}}
+function draw(){
+ctx.clearRect(0,0,W,H);ctx.fillStyle='#294b3d';ctx.fillRect(0,0,W,H);
+ctx.strokeStyle='#3c6450';ctx.lineWidth=1;for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+for(let i=0;i<24;i++){let x=(i*173)%W,y=(i*97)%H;ctx.fillStyle='#315a43';ctx.beginPath();ctx.arc(x,y,10+(i%3)*3,0,7);ctx.fill()}
+ctx.save();ctx.fillStyle='rgba(20,25,40,.46)';ctx.beginPath();ctx.rect(0,0,W,H);ctx.arc(zone.x,zone.y,zone.r,0,Math.PI*2,true);ctx.fill('evenodd');ctx.strokeStyle='#8fffd0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(zone.x,zone.y,zone.r,0,7);ctx.stroke();ctx.restore();
+for(const l of loot){ctx.fillStyle='#7dffb0';ctx.shadowColor='#7dffb0';ctx.shadowBlur=15;ctx.beginPath();ctx.arc(l.x,l.y,l.r,0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#163d2a';ctx.fillRect(l.x-2,l.y-5,4,10);ctx.fillRect(l.x-5,l.y-2,10,4)}
+for(const s of shots){ctx.fillStyle=s.owner==='p'?'#fff18a':'#ff9b8e';ctx.beginPath();ctx.arc(s.x,s.y,4,0,7);ctx.fill()}
+for(const b of bots){drawChar(b,b.color);ctx.fillStyle='#17202a';ctx.fillRect(b.x-13,b.y-21,26,4);ctx.fillStyle='#ff7777';ctx.fillRect(b.x-13,b.y-21,26*Math.max(0,b.hp/55),4)}
+drawChar(player,'#62c9ff');
+for(const p of particles){ctx.globalAlpha=p.life/25;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);ctx.globalAlpha=1}
+if(!active&&!ended){ctx.fillStyle='#dcebe2';ctx.font='16px system-ui';ctx.fillText('Explore the arena and collect supply orbs!',20,30)}
+}
+function drawChar(o,color){ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.angle||0);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(0,9,14,7,0,0,7);ctx.fill();ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,o.r,0,7);ctx.fill();ctx.fillStyle='#17202a';ctx.fillRect(4,-4,19,8);ctx.fillStyle='#f6fbff';ctx.beginPath();ctx.arc(5,-4,2,0,7);ctx.fill();ctx.restore()}
+function loop(t){if(!active)return;let dt=Math.min(32,t-last);last=t;update();draw();if(active)requestAnimationFrame(loop)}
+reset();
+})();
+</script></body></html>
